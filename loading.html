@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Generating Test...{% endblock %}
+{% block content %}
+<div class="header">
+    <h1>🎯 AI Mock Test</h1>
+    <span class="header-badge">🤖 Generating Questions</span>
+</div>
+
+<div class="loading-container">
+    <div class="loading-card">
+        <div class="loading-spinner"></div>
+        <h2>Generating Your Test</h2>
+        <p class="status-message" id="statusMessage">Initializing AI model...</p>
+        <div class="progress-bar-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <p class="progress-text" id="progressText">0 / 100 questions</p>
+        <p style="margin-top: 20px; font-size: 0.8rem; color: #999;">
+            This may take a few minutes depending on your hardware. 
+            The AI is generating unique, exam-specific questions for you.
+        </p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const testId = "{{ test_id }}";
+    
+    function checkStatus() {
+        fetch(`/generation_status/${testId}`)
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('statusMessage').textContent = data.message;
+                
+                const percent = Math.round((data.generated / data.total) * 100);
+                document.getElementById('progressBar').style.width = percent + '%';
+                document.getElementById('progressText').textContent = 
+                    `${data.generated} / ${data.total} questions`;
+                
+                if (data.status === 'complete') {
+                    document.getElementById('statusMessage').textContent = 
+                        'Test ready! Redirecting...';
+                    setTimeout(() => {
+                        window.location.href = `/test/${testId}?q=1`;
+                    }, 1000);
+                } else {
+                    setTimeout(checkStatus, 2000);
+                }
+            })
+            .catch(() => {
+                setTimeout(checkStatus, 3000);
+            });
+    }
+    
+    setTimeout(checkStatus, 2000);
+</script>
+{% endblock %}

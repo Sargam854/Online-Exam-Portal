@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Test Results - {{ test.exam_name }}{% endblock %}
+{% block content %}
+<div class="header">
+    <h1>🎯 AI Mock Test</h1>
+    <span class="header-badge">📊 Test Results</span>
+</div>
+
+<div class="result-container">
+    <div class="result-hero">
+        <h2>Test Completed!</h2>
+        <p class="exam-name">{{ test.exam_name }} | {{ test.difficulty_name }} Level</p>
+        
+        <div class="score-circle">
+            <span class="score-value">{{ results.percentage }}%</span>
+            <span class="score-label">Score</span>
+        </div>
+        
+        <p style="opacity: 0.85; font-size: 0.95rem;">
+            {{ results.marks_obtained }} / {{ results.total_marks }} marks
+        </p>
+    </div>
+
+    <div class="result-stats">
+        <div class="result-stat-card">
+            <div class="stat-icon">📝</div>
+            <div class="stat-value">{{ results.total_questions }}</div>
+            <div class="stat-label">Total Questions</div>
+        </div>
+        <div class="result-stat-card correct">
+            <div class="stat-icon">✅</div>
+            <div class="stat-value">{{ results.correct }}</div>
+            <div class="stat-label">Correct</div>
+        </div>
+        <div class="result-stat-card wrong">
+            <div class="stat-icon">❌</div>
+            <div class="stat-value">{{ results.wrong }}</div>
+            <div class="stat-label">Wrong</div>
+        </div>
+        <div class="result-stat-card unattempted">
+            <div class="stat-icon">⏭️</div>
+            <div class="stat-value">{{ results.unattempted }}</div>
+            <div class="stat-label">Unattempted</div>
+        </div>
+        <div class="result-stat-card marks">
+            <div class="stat-icon">🏆</div>
+            <div class="stat-value">{{ results.marks_obtained }}</div>
+            <div class="stat-label">Marks Obtained</div>
+        </div>
+        <div class="result-stat-card time">
+            <div class="stat-icon">⏱️</div>
+            <div class="stat-value">{{ time_str }}</div>
+            <div class="stat-label">Time Taken</div>
+        </div>
+    </div>
+
+    <div class="review-section">
+        <h3>📋 Question-wise Review</h3>
+        
+        <div class="review-filters">
+            <button class="filter-btn active" onclick="filterQuestions('all', this)">
+                All ({{ results.total_questions }})
+            </button>
+            <button class="filter-btn" onclick="filterQuestions('correct', this)">
+                ✅ Correct ({{ results.correct }})
+            </button>
+            <button class="filter-btn" onclick="filterQuestions('wrong', this)">
+                ❌ Wrong ({{ results.wrong }})
+            </button>
+            <button class="filter-btn" onclick="filterQuestions('unattempted', this)">
+                ⏭️ Unattempted ({{ results.unattempted }})
+            </button>
+        </div>
+
+        <div id="reviewQuestions">
+            {% for qr in results.question_results %}
+            <div class="review-question {{ qr.status }}" data-status="{{ qr.status }}">
+                <div class="review-question-header">
+                    <span class="review-q-num">Q{{ qr.number }} — {{ qr.subject }}</span>
+                    <span class="review-status-badge {{ qr.status }}">
+                        {% if qr.status == 'correct' %}✅ Correct
+                        {% elif qr.status == 'wrong' %}❌ Wrong
+                        {% else %}⏭️ Unattempted{% endif %}
+                    </span>
+                </div>
+                <div class="review-q-text">{{ qr.question }}</div>
+                <div class="review-options">
+                    {% for letter in ['A', 'B', 'C', 'D'] %}
+                    <div class="review-option 
+                        {% if letter == qr.correct_answer %}correct-answer{% endif %}
+                        {% if letter == qr.user_answer and qr.status == 'wrong' %}wrong-answer{% endif %}">
+                        <span class="opt-letter">{{ letter }}.</span>
+                        <span>{{ qr.options[letter] }}</span>
+                        {% if letter == qr.correct_answer %} ✓{% endif %}
+                        {% if letter == qr.user_answer and qr.status == 'wrong' %} (Your answer){% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% if qr.status == 'unattempted' %}
+                <p style="margin-top: 10px; font-size: 0.85rem; color: #888;">
+                    Correct answer: <strong>{{ qr.correct_answer }}</strong>
+                </p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <a href="{{ url_for('home') }}" class="btn-home">🏠 Take Another Test</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function filterQuestions(status, btn) {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        
+        document.querySelectorAll('.review-question').forEach(q => {
+            if (status === 'all' || q.dataset.status === status) {
+                q.style.display = 'block';
+            } else {
+                q.style.display = 'none';
+            }
+        });
+    }
+</script>
+{% endblock %}

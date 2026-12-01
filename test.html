@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}{{ test.exam_name }} - Question {{ question_num }}{% endblock %}
+{% block content %}
+<div class="header">
+    <h1>🎯 {{ test.exam_name }}</h1>
+    <div class="exam-info">
+        {{ test.difficulty_name }} | +{{ test.marks_correct }} / {{ test.marks_wrong }} per question
+    </div>
+</div>
+
+<div class="test-container">
+    <div class="test-main">
+        <div class="question-card">
+            <div class="question-header">
+                <span class="question-number">Question {{ question_num }} of {{ total }}</span>
+                <span class="question-subject">{{ question.subject }}</span>
+            </div>
+            
+            <div class="question-text">{{ question.question }}</div>
+            
+            <ul class="options-list">
+                {% for letter in ['A', 'B', 'C', 'D'] %}
+                <li class="option-item">
+                    <label class="option-label {% if selected_answer == letter %}selected{% endif %}"
+                           id="label_{{ letter }}"
+                           onclick="selectOption('{{ letter }}')">
+                        <input type="radio" name="answer" value="{{ letter }}"
+                               {% if selected_answer == letter %}checked{% endif %}>
+                        <span class="option-letter">{{ letter }}</span>
+                        <span class="option-text">{{ question.options[letter] }}</span>
+                    </label>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <div class="nav-buttons">
+            <button class="btn btn-prev" onclick="navigate({{ question_num - 1 }})"
+                    {% if question_num <= 1 %}disabled{% endif %}>
+                ← Previous
+            </button>
+            
+            <button class="btn btn-clear" onclick="clearAnswer()">
+                ✕ Clear Response
+            </button>
+
+            {% if question_num < total %}
+            <button class="btn btn-next" onclick="navigate({{ question_num + 1 }})">
+                Next →
+            </button>
+            {% endif %}
+
+            <button class="btn btn-submit" onclick="showSubmitModal()">
+                📋 Submit Test
+            </button>
+        </div>
+    </div>
+
+    <div class="test-sidebar">
+        <div class="sidebar-section">
+            <h3>📊 Test Progress</h3>
+            <div class="stats-grid">
+                <div class="stat-item answered">
+                    <div class="stat-value" id="attemptedCount">{{ test.answers|length }}</div>
+                    <div class="stat-label">Answered</div>
+                </div>
+                <div class="stat-item unanswered">
+                    <div class="stat-value" id="unattemptedCount">{{ total - test.answers|length }}</div>
+                    <div class="stat-label">Remaining</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar-section" style="flex: 1; overflow-y: auto;">
+            <h3>🗂 Question Palette</h3>
+            <div class="question-palette">
+                {% for i in range(1, total + 1) %}
+                <button class="palette-btn {{ question_status[i] }}" 
+                        onclick="navigate({{ i }})"
+                        title="Question {{ i }}">
+                    {{ i }}
+                </button>
+                {% endfor %}
+            </div>
+            <div class="palette-legend">
+                <span class="legend-item">
+                    <span class="legend-dot current"></span> Current
+                </span>
+                <span class="legend-item">
+                    <span class="legend-dot answered"></span> Answered
+                </span>
+                <span class="legend-item">
+                    <span class="legend-dot unanswered"></span> Not Answered
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Submit Confirmation Modal -->
+<div class="modal-overlay" id="submitModal">
+    <div class="modal-content">
+        <h3>📋 Submit Test?</h3>
+        <p>You have answered <strong id="modalAttempted">{{ test.answers|length }}</strong> out of <strong>{{ total }}</strong> questions.</p>
+        <p><strong id="modalUnattempted">{{ total - test.answers|length }}</strong> questions are unanswered.</p>
+        <p class="warning-text">⚠️ You cannot change answers after submission!</p>
+        <div class="modal-buttons">
+            <button class="btn btn-cancel" onclick="hideSubmitModal()">Cancel</button>
+            <button class="btn btn-confirm-submit" onclick="submitTest()">Submit Test</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const testId = "{{ test_id }}";
+    const currentQ = {{ question_num }};
+    let selectedAnswer = "{{ selected_answer or '' }}";
+
+    function selectOption(letter) {
+        // Update UI
+        document.querySelectorAll('.option-label').forEach(el => el.classList.remove('selected'));
+        document.getElementById('label_' + letter).classList.add('selected');
+        selectedAnswer = letter;
+
+        // Save to backend
+        fetch(`/save_answer/${testId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question_num: currentQ, answer: letter })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                updateCounts(data.attempted, data.unattempted);
+                // Update palette button
+                const paletteBtn = document.querySelectorAll('.palette-btn')[currentQ - 1];
+                paletteBtn.className = 'palette-btn current-answered';
+            }
+        });
+    }
+
+    function clearAnswer() {
+        document.querySelectorAll('.option-label').forEach(el => el.classList.remove('selected'));
+        document.querySelectorAll('input[name="answer"]').forEach(el => el.checked = false);
+        selectedAnswer = '';
+
+        fetch(`/clear_answer/${testId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question_num: currentQ })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                updateCounts(data.attempted, data.unattempted);
+                const paletteBtn = document.querySelectorAll('.palette-btn')[currentQ - 1];
+                paletteBtn.className = 'palette-btn current';
+            }
+        });
+    }
+
+    function updateCounts(attempted, unattempted) {
+        document.getElementById('attemptedCount').textContent = attempted;
+        document.getElementById('unattemptedCount').textContent = unattempted;
+        document.getElementById('modalAttempted').textContent = attempted;
+        document.getElementById('modalUnattempted').textContent = unattempted;
+    }
+
+    function navigate(qNum) {
+        if (qNum >= 1 && qNum <= {{ total }}) {
+            window.location.href = `/test/${testId}?q=${qNum}`;
+        }
+    }
+
+    function showSubmitModal() {
+        document.getElementById('submitModal').classList.add('active');
+    }
+
+    function hideSubmitModal() {
+        document.getElementById('submitModal').classList.remove('active');
+    }
+
+    function submitTest() {
+        fetch(`/submit_test/${testId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                window.location.href = data.redirect;
+            }
+        });
+    }
+
+    // Keyboard navigation
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'ArrowRight' || e.key === 'n') navigate(currentQ + 1);
+        if (e.key === 'ArrowLeft' || e.key === 'p') navigate(currentQ - 1);
+        if (e.key === 'a' || e.key === '1') selectOption('A');
+        if (e.key === 'b' || e.key === '2') selectOption('B');
+        if (e.key === 'c' || e.key === '3') selectOption('C');
+        if (e.key === 'd' || e.key === '4') selectOption('D');
+    });
+</script>
+{% endblock %}
